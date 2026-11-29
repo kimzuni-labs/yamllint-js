@@ -106,6 +106,140 @@ describe("Key Ordering Test Case", () => {
 		]);
 	});
 
+	// https://github.com/kimzuni-labs/yamllint-js/issues/47
+	test("nested blocks with flow collections and multi-level dedent", async () => {
+		const check = await conf("key-ordering: enable");
+
+		await check([
+			"---",
+			"b:",
+			"  - {}",
+			"a: 1",
+			"",
+		], [
+			[4, 1],
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  c: []",
+			"b: 1",
+			"",
+		], [
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  d:",
+			"    c: 1",
+			"b: 2",
+			"",
+		], [
+		]);
+
+		await check([
+			"---",
+			"d:",
+			"  a:",
+			"    c: 1",
+			"b: 2",
+			"",
+		], [
+			[5, 1],
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  d:",
+			"    - {c: 1}",
+			"  b: 2",
+			"",
+		], [
+			[5, 3],
+		]);
+
+		await check([
+			"---",
+			"d:",
+			"  a:",
+			"    - {c: 1}",
+			"b: 2",
+			"",
+		], [
+			[5, 1],
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  - c: {}",
+			"  - b: 1",
+			"",
+		], [
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  - d:",
+			"      c: 1",
+			"  - b: 2",
+			"",
+		], [
+		]);
+
+		await check([
+			"---",
+			"c:",
+			"  d:",
+			"    a:",
+			"      b: 1",
+			"  b: 2",
+			"a: 3",
+			"",
+		], [
+			[6, 3],
+			[7, 1],
+		]);
+
+		await check([
+			"---",
+			"d:",
+			"  a:",
+			"    c:",
+			"b: 1",
+			"",
+		], [
+			[5, 1],
+		]);
+
+		await check([
+			"---",
+			"? b",
+			"? a",
+			"",
+		], [
+			[3, 3],
+		]);
+
+		await check([
+			"---",
+			"b: [",
+			"  {d: 1, c: 2},",
+			"  d: 1,",
+			"  c: 2",
+			"]",
+			"a: 3",
+			"",
+		], [
+			[3, 10],
+			[7, 1],
+		]);
+	});
+
 	test("word length", async () => {
 		const check = await conf("key-ordering: enable");
 
