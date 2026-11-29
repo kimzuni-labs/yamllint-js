@@ -96,6 +96,8 @@
 
 import z from "zod";
 
+import type { ParentTokenData } from "../types";
+import type { Token } from "../parser";
 import { LintProblem } from "../linter";
 
 import type { TokenCheckProps } from "./types";
@@ -114,72 +116,52 @@ export const DEFAULT: Conf = {
 export type Conf = z.infer<typeof CONF>;
 
 export interface Context {
-	stack?: Parent[];
-}
-
-
-
-const parentType = [0, 1] as const;
-const [MAP, SEQ] = parentType;
-
-class Parent {
-	keys: string[] = [];
-
-	constructor(
-		readonly type: typeof parentType[number],
-	) {}
+	keys?: WeakMap<Token<ParentTokenData>, Set<string>>;
 }
 
 
 
 export function* check({ conf, token, context }: TokenCheckProps<Conf, Context>) {
-	context.stack ??= [];
+	context.keys ??= new WeakMap();
 
 	if (
-		token.data.type === "block-map"
-		|| token.data.type === "flow-map-start"
-	) context.stack.push(new Parent(MAP));
-
-	else if (
-		token.data.type === "block-seq"
-		|| token.data.type === "flow-seq-start"
-	) context.stack.push(new Parent(SEQ));
-
-	else if (
-		token.isBlockEnd
-		|| token.data.type === "flow-map-end"
-		|| token.data.type === "flow-seq-end"
-	) context.stack.pop();
-
-	else if (
 		token.isKey
 		&& token.resolve
+		&& token.parent
+		&& (
+			token.parent.data.type === "block-map"
+			|| (
+				token.parent.data.type === "flow-collection"
+				&& token.parent.data.start.type === "flow-map-start"
+			)
+		)
 	) {
 		/*
 		 * This check is done because KeyTokens can be found inside flow
 		 * sequences... strange, but allowed.
 		 */
 		const value = token.resolve.value;
-		const length = context.stack.length;
-		const lastItem = context.stack[length - 1];
-		if (length > 0 && lastItem.type === MAP) {
-			if (
-				lastItem.keys.includes(value)
+		let keys = context.keys.get(token.parent);
+		if (!keys) {
+			keys = new Set();
+			context.keys.set(token.parent, keys);
+		}
+		if (
+			keys.has(value)
 
-				// `<<` is "merge key", see http://yaml.org/type/merge.html
-				&& (
-					value !== "<<"
-					|| conf["forbid-duplicated-merge-keys"]
-				)
-			) {
-				yield new LintProblem(
-					token.startMark.line,
-					token.startMark.column,
-					`duplication of key "${value}" in mapping`,
-				);
-			} else {
-				lastItem.keys.push(value);
-			}
+			// `<<` is "merge key", see http://yaml.org/type/merge.html
+			&& (
+				value !== "<<"
+				|| conf["forbid-duplicated-merge-keys"]
+			)
+		) {
+			yield new LintProblem(
+				token.startMark.line,
+				token.startMark.column,
+				`duplication of key "${value}" in mapping`,
+			);
+		} else {
+			keys.add(value);
 		}
 	}
 }

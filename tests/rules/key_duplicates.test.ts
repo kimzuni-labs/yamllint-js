@@ -327,6 +327,142 @@ describe("Key Duplicates Test Case", () => {
 		]);
 	});
 
+	// https://github.com/kimzuni-labs/yamllint-js/issues/47
+	test("nested blocks with flow collections and multi-level dedent", async () => {
+		const check = await conf(
+			"key-duplicates: enable",
+		);
+
+		await check([
+			"---",
+			"a:",
+			"  - {}",
+			"a: 1",
+			"",
+		], [
+			[4, 1],
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  b: []",
+			"b: 1",
+			"",
+		], [
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  b:",
+			"    c: 1",
+			"b: 2",
+			"",
+		], [
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  b:",
+			"    c: 1",
+			"a: 2",
+			"",
+		], [
+			[5, 1],
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  b:",
+			"    - {c: 1}",
+			"  b: 2",
+			"",
+		], [
+			[5, 3],
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  b:",
+			"    - {c: 1}",
+			"a: 2",
+			"",
+		], [
+			[5, 1],
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  - b: {}",
+			"  - b: 1",
+			"",
+		], [
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  - b:",
+			"      c: 1",
+			"  - b: 2",
+			"",
+		], [
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  b:",
+			"    c:",
+			"      d: 1",
+			"  b: 2",
+			"a: 3",
+			"",
+		], [
+			[6, 3],
+			[7, 1],
+		]);
+
+		await check([
+			"---",
+			"a:",
+			"  b:",
+			"    c:",
+			"a: 1",
+			"",
+		], [
+			[5, 1],
+		]);
+
+		await check([
+			"---",
+			"? a",
+			"? a",
+			"",
+		], [
+			[3, 3],
+		]);
+
+		await check([
+			"---",
+			"a: [",
+			"  {b: 1, b: 2},",
+			"  c: 1,",
+			"  c: 2",
+			"]",
+			"a: 3",
+			"",
+		], [
+			[3, 10],
+			[7, 1],
+		]);
+	});
+
 	test("key tokens in flow sequences", async () => {
 		const check = await conf(
 			"key-duplicates: enable",

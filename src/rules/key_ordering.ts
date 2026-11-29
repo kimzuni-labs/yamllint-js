@@ -112,6 +112,8 @@
 
 import z from "zod";
 
+import type { ParentTokenData } from "../types";
+import type { Token } from "../parser";
 import { LintProblem } from "../linter";
 
 import type { TokenCheckProps } from "./types";
@@ -130,64 +132,37 @@ export const DEFAULT: Conf = {
 
 export type Conf = z.infer<typeof CONF>;
 export interface Context {
-	stack?: Parent[];
+	lastKeys?: WeakMap<Token<ParentTokenData>, string>;
 	ignoredKeys?: RegExp[];
 }
 
 
 
-const parentType = [0, 1] as const;
-const [MAP, SEQ] = parentType;
-
-class Parent {
-	keys: string[] = [];
-
-	constructor(
-		readonly type: typeof parentType[number],
-	) {}
-}
-
-
-
 export function* check({ fullConf: { locale }, conf, token, context }: TokenCheckProps<Conf, Context>) {
-	context.stack ??= [];
+	context.lastKeys ??= new WeakMap();
 	context.ignoredKeys ??= toRegExps(conf["ignored-keys"]);
 
 	if (
-		token.data.type === "block-map"
-		|| token.data.type === "flow-map-start"
-	) context.stack.push(new Parent(MAP));
-
-	else if (
-		token.data.type === "block-seq"
-		|| token.data.type === "flow-seq-start"
-	) context.stack.push(new Parent(SEQ));
-
-	else if (
-		token.isBlockEnd
-		|| token.data.type === "flow-map-end"
-		|| token.data.type === "flow-seq-end"
-	) context.stack.pop();
-
-	else if (
 		token.isKey
 		&& token.resolve
+		&& token.parent
+		&& (
+			token.parent.data.type === "block-map"
+			|| (
+				token.parent.data.type === "flow-collection"
+				&& token.parent.data.start.type === "flow-map-start"
+			)
+		)
 	) {
 		/*
 		 * This check is done because KeyTokens can be found inside flow
 		 * sequences... strange, but allowed.
 		 */
 		const value = token.resolve.value;
-		const length = context.stack.length;
-		const lastItem = context.stack.at(length - 1);
-		const lastKey = lastItem?.keys.at(-1);
-		if (
-			length > 0
-			&& lastItem?.type === MAP
-			&& !context.ignoredKeys.some(r => r.test(value))
-		) {
+		if (!context.ignoredKeys.some(r => r.test(value))) {
+			const lastKey = context.lastKeys.get(token.parent);
 			if (
-				lastKey
+				lastKey !== undefined
 				&& lastKey !== value
 				&& (
 					(locale && value.localeCompare(lastKey, locale) < 0)
@@ -200,7 +175,7 @@ export function* check({ fullConf: { locale }, conf, token, context }: TokenChec
 					`wrong ordering of key "${value}" in mapping`,
 				);
 			} else {
-				lastItem.keys.push(value);
+				context.lastKeys.set(token.parent, value);
 			}
 		}
 	}
