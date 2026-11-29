@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.6](https://github.com/kimzuni-labs/yamllint-js/compare/v0.2.5...v0.2.6) (2026-11-29)
+
+
+### 🐛 Bug Fixes
+
+* **rules:** track keys by parent token in key-duplicates and key-ordering ([#48](https://github.com/kimzuni-labs/yamllint-js/issues/48)) ([1a5175a](https://github.com/kimzuni-labs/yamllint-js/commit/1a5175a70af13d52061c8170d10cde169ac538b6))
+
 ## [0.2.5](https://github.com/kimzuni-labs/yamllint-js/compare/v0.2.4...v0.2.5) (2026-11-04)
 
 
